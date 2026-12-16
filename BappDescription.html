@@ -1,0 +1,59 @@
+<p>
+  Looks up subdomains, reverse DNS, and reverse CNAMEs in the <code class="InlineCode">IP.THC.ORG</code> datasets
+  (over 6 billion indexed domains from The Hacker's Choice) directly inside Burp Suite, with no account or API key
+  needed. Lookups run only when you start them; nothing fires in the background or at startup.
+</p>
+
+<h2>Features</h2>
+<ul>
+  <li><strong>Three lookup modes:</strong>
+    <ul>
+      <li><strong>Subdomains:</strong> list indexed subdomains under an apex domain, sub-zone, or multi-label suffix
+        such as <code class="InlineCode">microsoft.com</code>, <code class="InlineCode">cloud.google.com</code>, or
+        <code class="InlineCode">net.br</code>. Both apex and exact-host queries work.</li>
+      <li><strong>Reverse DNS (rDNS):</strong> list domains resolving to an IPv4 address, an IPv4 CIDR block
+        (<code class="InlineCode">/8</code>, <code class="InlineCode">/16</code>, <code class="InlineCode">/24</code>),
+        or an IPv6 address, with ASN, organization, and optional country and city fields.</li>
+      <li><strong>Reverse CNAME:</strong> find domains whose CNAME records point to a target host such as
+        <code class="InlineCode">hashnode.network</code> or <code class="InlineCode">github.io</code>, useful for
+        SaaS tenant mapping and subdomain takeover checks.</li>
+    </ul>
+  </li>
+  <li><strong>Easy to use:</strong> each mode includes a pre-filled example, placeholder text, a short hint,
+    mode-specific default table columns, a <code class="InlineCode">Columns</code> toggle menu, and a
+    <strong>? Help</strong> dialog.</li>
+  <li><strong>Offline input checks:</strong> a bundled Mozilla Public Suffix List (ICANN section) and IP/CIDR parsers
+    validate targets locally before sending any request. Private RFC 1918, loopback, link-local, CGNAT, multicast,
+    documentation, and reserved IPs, unsupported CIDR masks, single-label TLDs, and local or nonexistent TLDs are
+    blocked with an <code class="InlineCode">Invalid</code> indicator.</li>
+  <li><strong>Rate-limit protection:</strong> respects <code class="InlineCode">IP.THC.ORG</code>'s limits (250-token
+    burst, 0.5 tokens/sec refill) with sequential pacing (<code class="InlineCode">&lt;= 0.5 req/s</code>), live quota
+    telemetry, adaptive cooldowns, backoff retries, a 15-minute session cache, and a 25-target batch cap.</li>
+  <li><strong>Context menu and unread history:</strong> start lookups from Proxy History, Site Map, Target, Repeater,
+    or highlighted text in an HTTP editor. Results from other tabs or batch runs appear in the 3-column
+    <strong>Lookup History</strong> (<code class="InlineCode">Target</code>, <code class="InlineCode">Type</code>,
+    <code class="InlineCode">Lookup Time</code>) with an orange unread dot and bold text until clicked.</li>
+  <li><strong>Results actions:</strong> filter rows live, pivot into new lookups, add hosts to Target Scope, send them
+    to Repeater, check Scope/Site Map status, copy or export (TXT, CSV, JSON, JSONL), or save up to 50,000 rows
+    straight to disk via Bulk CSV export.</li>
+  <li><strong>Community and Professional support:</strong> routes traffic through Burp's HTTP stack (respecting
+    upstream proxies and TLS settings), follows Light and Dark themes, and saves history in
+    <code class="InlineCode">.burp</code> projects on Pro (in memory on Community).</li>
+</ul>
+
+<h2>Usage</h2>
+<ol>
+  <li>Open the <strong>IP.THC.ORG</strong> tab, pick a lookup type (<strong>Subdomains</strong>,
+    <strong>Reverse DNS (rDNS)</strong>, or <strong>Reverse CNAME</strong>), and click <strong>Lookup</strong> using
+    the example or your own target.</li>
+  <li>Or right-click a host, IP, or highlighted text in Proxy History, Site Map, Target, or Repeater and pick an action
+    under <strong>Extensions &gt; Subdomains, CNAMEs &amp; rDNS Lookup by IP.THC.ORG</strong>. Unread results show up
+    at the top of <strong>Lookup History</strong> with an orange dot.</li>
+  <li>Click <strong>Load Next Page</strong> to fetch one more page at a time, or <strong>Bulk CSV Export...</strong>
+    (3 tokens) to save large results straight to a <code class="InlineCode">.csv</code> file.</li>
+  <li>Right-click any row in the results table to pivot, copy or export, add hosts to Target Scope, or send them to
+    Repeater.</li>
+  <li>Adjust page size, cache TTL, retries, or <code class="InlineCode">DEBUG</code> logging under
+    <strong>Settings &gt; Extensions &gt; Subdomains, CNAMEs &amp; rDNS Lookup by IP.THC.ORG</strong>. Logs appear
+    under <strong>Extensions &gt; Installed &gt; Output / Errors</strong>.</li>
+</ol>

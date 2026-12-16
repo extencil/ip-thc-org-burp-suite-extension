@@ -1,0 +1,46 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java / JVM
+*.class
+*.jar
+*.war
+*.ear
+*.hprof
+hs_err_pid*
+replay_pid*
+
+# Burp Suite artifacts & local exports (never commit project files or recon dumps)
+*.bapp
+*.burp
+*.burp.tmp
+*.csv
+*.jsonl
+*.log
+
+# IDEs & editors
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.vscode/
+.settings/
+.project
+.classpath
+bin/
+.apt_generated
+*.swp
+*~
+
+# Environment & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Private planning notes (local only)
+IDEA.md
+QUESTIONS.md
