@@ -267,17 +267,18 @@ public final class IpThcSuiteTab extends JPanel {
 
         // --- Center Split Pane: History Sidebar + Results Table ---
         this.historyPanel = new HistoryListPanel(
-                this::suiteFrame,
+                api,
                 this::onHistoryRunClicked,
                 this::markAllHistoryRead,
                 this::clearHistory
         );
         this.resultsPanel = new ResultsTablePanel(
+                api,
                 validator,
                 burpIntegration,
-                this::suiteFrame,
+                statusRefreshExecutor,
                 this::triggerLookupFromExternal,
-                this::refreshBurpStatusesAsync,
+                () -> refreshBurpStatusesAsync(true),
                 this::setStatusText,
                 logger
         );
@@ -737,13 +738,17 @@ public final class IpThcSuiteTab extends JPanel {
     }
 
     private void refreshBurpStatusesAsync() {
+        refreshBurpStatusesAsync(false);
+    }
+
+    private void refreshBurpStatusesAsync(boolean forceSiteMapRefresh) {
         List<LookupRecord> snapshotRecords = resultsPanel.getAllRecords();
         if (snapshotRecords.isEmpty()) {
             return;
         }
         statusRefreshExecutor.submit(() -> {
             try {
-                Set<String> siteMapHosts = burpIntegration.snapshotSiteMapHosts();
+                Set<String> siteMapHosts = burpIntegration.snapshotSiteMapHosts(forceSiteMapRefresh);
                 Map<String, BurpIntegrationService.BurpStatus> map = new HashMap<>();
                 for (LookupRecord r : snapshotRecords) {
                     String dom = r.domain().toLowerCase(Locale.ROOT);

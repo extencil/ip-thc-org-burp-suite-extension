@@ -3,6 +3,7 @@ package io.github.extencil.ipthc.api;
 import burp.api.montoya.MontoyaApi;
 import burp.api.montoya.core.ByteArray;
 import burp.api.montoya.http.HttpService;
+import burp.api.montoya.http.RequestOptions;
 import burp.api.montoya.http.message.HttpHeader;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
@@ -75,7 +76,9 @@ public final class BurpHttpTransport implements HttpTransport {
 
         HttpRequestResponse reqResp;
         try {
-            reqResp = api.http().sendRequest(httpRequest);
+            reqResp = secure
+                    ? api.http().sendRequest(httpRequest, RequestOptions.requestOptions().withUpstreamTLSVerification())
+                    : api.http().sendRequest(httpRequest);
         } catch (RuntimeException e) {
             throw new IOException("Burp HTTP request failed: " + e.getMessage(), e);
         }

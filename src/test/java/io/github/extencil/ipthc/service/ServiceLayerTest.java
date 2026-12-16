@@ -1,10 +1,13 @@
 package io.github.extencil.ipthc.service;
 
+import burp.api.montoya.MontoyaApi;
 import burp.api.montoya.core.ByteArray;
 import burp.api.montoya.core.Range;
+import burp.api.montoya.core.ToolType;
 import burp.api.montoya.http.HttpService;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
+import burp.api.montoya.sitemap.SiteMap;
 import burp.api.montoya.ui.contextmenu.ContextMenuEvent;
 import burp.api.montoya.ui.contextmenu.MessageEditorHttpRequestResponse;
 import io.github.extencil.ipthc.api.LookupMode;
@@ -272,6 +275,44 @@ class ServiceLayerTest {
         List<Component> selItems = provider.provideMenuItems(selEvent);
         assertTrue(selItems.get(0).isEnabled());
         assertTrue(((JMenuItem) selItems.get(0)).getText().contains("github.io"));
+
+        // 5. Unsupported tool context returns empty list (no placeholder menu clutter)
+        ContextMenuEvent unsupportedEvent = mock(ContextMenuEvent.class);
+        when(unsupportedEvent.isFromTool(any(ToolType[].class))).thenReturn(false);
+        assertTrue(provider.provideMenuItems(unsupportedEvent).isEmpty());
+    }
+
+    @Test
+    void siteMapSnapshotUsesShortTtlCacheAndSupportsForceRefresh() {
+        MontoyaApi api = mock(MontoyaApi.class);
+        SiteMap siteMap = mock(SiteMap.class);
+        HttpRequestResponse rr = mock(HttpRequestResponse.class);
+        HttpService svc = mock(HttpService.class);
+        when(svc.host()).thenReturn("Example.COM");
+        when(rr.httpService()).thenReturn(svc);
+        when(siteMap.requestResponses()).thenReturn(List.of(rr));
+        when(api.siteMap()).thenReturn(siteMap);
+
+        AtomicLong clock = new AtomicLong(100_000L);
+        ExtensionLogger logger = new ExtensionLogger(s -> {}, s -> {}, () -> false);
+        BurpIntegrationService integration = new BurpIntegrationService(
+                api, new TargetValidator(PublicSuffixList.getDefault()).domainValidator(), logger, clock::get);
+
+        // First call reads SiteMap
+        assertTrue(integration.snapshotSiteMapHosts().contains("example.com"));
+        // Within 10s TTL -> reuses cache without re-reading SiteMap
+        clock.addAndGet(5_000L);
+        assertTrue(integration.snapshotSiteMapHosts().contains("example.com"));
+        verify(siteMap, times(1)).requestResponses();
+
+        // Explicit forceRefresh bypasses TTL
+        integration.snapshotSiteMapHosts(true);
+        verify(siteMap, times(2)).requestResponses();
+
+        // After 10s TTL expires -> reads SiteMap again
+        clock.addAndGet(BurpIntegrationService.SITE_MAP_CACHE_TTL_MS + 1);
+        integration.snapshotSiteMapHosts();
+        verify(siteMap, times(3)).requestResponses();
     }
 
     private static ContextMenuEvent mockHostEvent(String host) {
@@ -280,6 +321,7 @@ class ServiceLayerTest {
         HttpService service = mock(HttpService.class);
         when(service.host()).thenReturn(host);
         when(rr.httpService()).thenReturn(service);
+        when(event.isFromTool(any(ToolType[].class))).thenReturn(true);
         when(event.messageEditorRequestResponse()).thenReturn(Optional.empty());
         when(event.selectedRequestResponses()).thenReturn(List.of(rr));
         return event;
@@ -311,6 +353,7 @@ class ServiceLayerTest {
         when(editor.selectionOffsets()).thenReturn(Optional.of(range));
         when(editor.selectionContext()).thenReturn(MessageEditorHttpRequestResponse.SelectionContext.REQUEST);
         when(editor.requestResponse()).thenReturn(rr);
+        when(event.isFromTool(any(ToolType[].class))).thenReturn(true);
         when(event.messageEditorRequestResponse()).thenReturn(Optional.of(editor));
         when(event.selectedRequestResponses()).thenReturn(List.of());
         return event;

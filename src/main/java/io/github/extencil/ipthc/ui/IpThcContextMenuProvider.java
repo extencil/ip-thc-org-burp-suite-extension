@@ -2,6 +2,7 @@ package io.github.extencil.ipthc.ui;
 
 import burp.api.montoya.core.ByteArray;
 import burp.api.montoya.core.Range;
+import burp.api.montoya.core.ToolType;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.ui.contextmenu.ContextMenuEvent;
 import burp.api.montoya.ui.contextmenu.ContextMenuItemsProvider;
@@ -14,6 +15,7 @@ import javax.swing.JMenuItem;
 import java.awt.Component;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -38,6 +40,10 @@ public final class IpThcContextMenuProvider implements ContextMenuItemsProvider 
 
     @Override
     public List<Component> provideMenuItems(ContextMenuEvent event) {
+        if (!isSupportedContext(event)) {
+            return Collections.emptyList();
+        }
+
         String candidate = extractCandidateTarget(event);
         ValidationResult res = validator.validateAny(candidate);
         List<Component> items = new ArrayList<>();
@@ -69,6 +75,27 @@ public final class IpThcContextMenuProvider implements ContextMenuItemsProvider 
         items.add(disabledItem("Lookup Subdomains (Invalid — IP address)"));
         items.add(disabledItem("Lookup Reverse CNAMEs (Invalid — IP address)"));
         return items;
+    }
+
+    private static boolean isSupportedContext(ContextMenuEvent event) {
+        if (event == null) {
+            return false;
+        }
+        boolean supportedTool = event.isFromTool(
+                ToolType.PROXY,
+                ToolType.TARGET,
+                ToolType.REPEATER,
+                ToolType.INTRUDER,
+                ToolType.LOGGER,
+                ToolType.ORGANIZER
+        );
+        if (!supportedTool) {
+            return false;
+        }
+        boolean hasEditor = event.messageEditorRequestResponse().isPresent();
+        List<HttpRequestResponse> selected = event.selectedRequestResponses();
+        boolean hasSelected = selected != null && !selected.isEmpty();
+        return hasEditor || hasSelected;
     }
 
     static String extractCandidateTarget(ContextMenuEvent event) {

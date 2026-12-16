@@ -1,5 +1,6 @@
 package io.github.extencil.ipthc.ui;
 
+import burp.api.montoya.MontoyaApi;
 import io.github.extencil.ipthc.service.LookupRun;
 
 import javax.swing.BorderFactory;
@@ -20,7 +21,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
-import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -30,7 +30,6 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Left sidebar displaying persisted lookup history in 3 clean columns
@@ -74,7 +73,7 @@ public final class HistoryListPanel extends JPanel {
     private boolean suppressSelectionEvent = false;
 
     public HistoryListPanel(
-            Supplier<Frame> parentFrameSupplier,
+            MontoyaApi montoyaApi,
             Consumer<LookupRun> onRunClicked,
             Runnable onMarkAllRead,
             Runnable onClearHistory) {
@@ -133,7 +132,7 @@ public final class HistoryListPanel extends JPanel {
                 return;
             }
             int choice = JOptionPane.showConfirmDialog(
-                    parentFrameSupplier.get(),
+                    montoyaApi.userInterface().swingUtils().suiteFrame(),
                     "Clear lookup history?",
                     "Clear History",
                     JOptionPane.YES_NO_OPTION,

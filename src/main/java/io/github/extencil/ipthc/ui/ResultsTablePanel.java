@@ -1,5 +1,6 @@
 package io.github.extencil.ipthc.ui;
 
+import burp.api.montoya.MontoyaApi;
 import io.github.extencil.ipthc.api.LookupMode;
 import io.github.extencil.ipthc.logging.ExtensionLogger;
 import io.github.extencil.ipthc.service.BurpIntegrationService;
@@ -35,7 +36,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Frame;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
@@ -49,9 +49,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Interactive results table with mode-aware default visible columns, a Columns toggle menu,
@@ -91,9 +91,10 @@ public final class ResultsTablePanel extends JPanel {
     private final PlaceholderTextField filterField;
     private final JLabel countLabel;
 
+    private final MontoyaApi montoyaApi;
     private final TargetValidator validator;
     private final BurpIntegrationService burpIntegration;
-    private final Supplier<Frame> parentFrameSupplier;
+    private final ExecutorService backgroundExecutor;
     private final BiConsumer<LookupMode, String> pivotHandler;
     private final Runnable refreshBurpStatusHandler;
     private final Consumer<String> statusNotifier;
@@ -104,17 +105,19 @@ public final class ResultsTablePanel extends JPanel {
     private LookupMode currentMode = LookupMode.SUBDOMAINS;
 
     public ResultsTablePanel(
+            MontoyaApi montoyaApi,
             TargetValidator validator,
             BurpIntegrationService burpIntegration,
-            Supplier<Frame> parentFrameSupplier,
+            ExecutorService backgroundExecutor,
             BiConsumer<LookupMode, String> pivotHandler,
             Runnable refreshBurpStatusHandler,
             Consumer<String> statusNotifier,
             ExtensionLogger logger) {
         super(new BorderLayout(0, 6));
+        this.montoyaApi = montoyaApi;
         this.validator = validator;
         this.burpIntegration = burpIntegration;
-        this.parentFrameSupplier = parentFrameSupplier;
+        this.backgroundExecutor = backgroundExecutor;
         this.pivotHandler = pivotHandler;
         this.refreshBurpStatusHandler = refreshBurpStatusHandler;
         this.statusNotifier = statusNotifier;
@@ -513,7 +516,7 @@ public final class ResultsTablePanel extends JPanel {
         int count = Math.min(actionable.size(), maxTabs);
         if (actionable.size() > maxTabs) {
             int choice = JOptionPane.showConfirmDialog(
-                    parentFrameSupplier.get(),
+                    montoyaApi.userInterface().swingUtils().suiteFrame(),
                     "Only the first " + maxTabs + " selected hosts will be sent to Repeater to avoid opening too many tabs. Continue?",
                     "Send to Repeater",
                     JOptionPane.OK_CANCEL_OPTION,
@@ -563,7 +566,7 @@ public final class ResultsTablePanel extends JPanel {
         chooser.setFileFilter(csvFilter);
         chooser.setSelectedFile(new File("ip-thc-results.csv"));
 
-        int result = chooser.showSaveDialog(parentFrameSupplier.get());
+        int result = chooser.showSaveDialog(montoyaApi.userInterface().swingUtils().suiteFrame());
         if (result != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -596,25 +599,32 @@ public final class ResultsTablePanel extends JPanel {
 
         final Path targetPath = file.toPath();
         final String format = ext;
-        try {
-            String content = switch (format) {
-                case "txt" -> ExportService.formatDomainsPlainText(records);
-                case "jsonl" -> ExportService.formatJsonLines(records);
-                case "json" -> ExportService.formatPrettyJson(records);
-                default -> ExportService.formatCsv(records);
-            };
-            ExportService.writeUtf8File(targetPath, content);
-            logger.info("Exported " + Plural.of(records.size(), "record") + " as " + format.toUpperCase(Locale.ROOT) + " to " + targetPath);
-            statusNotifier.accept("Exported " + Plural.of(records.size(), "row") + " to " + targetPath.getFileName());
-        } catch (Exception ex) {
-            logger.error("Export failed to " + targetPath, ex);
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                    parentFrameSupplier.get(),
-                    "Export failed: " + ex.getMessage(),
-                    "Export Error",
-                    JOptionPane.ERROR_MESSAGE
-            ));
-        }
+        final List<LookupRecord> snapshot = List.copyOf(records);
+        statusNotifier.accept("Exporting " + Plural.of(snapshot.size(), "row") + " to " + targetPath.getFileName() + "...");
+
+        backgroundExecutor.submit(() -> {
+            try {
+                String content = switch (format) {
+                    case "txt" -> ExportService.formatDomainsPlainText(snapshot);
+                    case "jsonl" -> ExportService.formatJsonLines(snapshot);
+                    case "json" -> ExportService.formatPrettyJson(snapshot);
+                    default -> ExportService.formatCsv(snapshot);
+                };
+                ExportService.writeUtf8File(targetPath, content);
+                logger.info("Exported " + Plural.of(snapshot.size(), "record") + " as " + format.toUpperCase(Locale.ROOT) + " to " + targetPath);
+                SwingUtilities.invokeLater(() ->
+                        statusNotifier.accept("Exported " + Plural.of(snapshot.size(), "row") + " to " + targetPath.getFileName()));
+            } catch (Throwable ex) {
+                logger.error("Export failed to " + targetPath, ex);
+                String errMsg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                        montoyaApi.userInterface().swingUtils().suiteFrame(),
+                        "Export failed: " + errMsg,
+                        "Export Error",
+                        JOptionPane.ERROR_MESSAGE
+                ));
+            }
+        });
     }
 
     private List<LookupRecord> getSelectedRecords() {

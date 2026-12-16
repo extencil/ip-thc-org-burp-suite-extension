@@ -73,6 +73,7 @@ public final class IpThcExtension implements BurpExtension {
             coordinator.shutdown();
             suiteTab.shutdown();
             sessionCache.clear();
+            burpIntegration.clearCache();
             logger.info("Unloaded cleanly.");
         });
 
